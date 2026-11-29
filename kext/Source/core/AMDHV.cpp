@@ -123,6 +123,9 @@ IOReturn com_amdhv_AMDHV::setSvmEnabled(bool on, uint32_t *activeCpus)
         return kIOReturnBusy;
     IOReturn rc = kIOReturnSuccess;
     if (on && amdhv::svm::activeCpuCount() == 0) {
+        amdhv::svm::rescan();
+        fInfo.nCpus          = amdhv::svm::cpuCount();
+        fInfo.nCpusSvmUsable = amdhv::svm::usableCpuCount();
         if (svmEligible()) {
             AMDHV_INFO("enabling SVM at runtime (EFER.SVME and VM_HSAVE_PA on every CPU)");
             if (!amdhv::svm::enableAll())
