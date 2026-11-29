@@ -7,6 +7,18 @@ Reference host: Ryzen 7 5700X3D on macOS 26.7.3.
 - Background, prior work and why this is a fork: [docs/RESEARCH.md](docs/RESEARCH.md)
 - Podman and Kubernetes: [docs/PODMAN_KUBERNETES.md](docs/PODMAN_KUBERNETES.md)
 
+### Inert install with automatic arming
+
+The kext can boot without any `amdhv_*` boot-args. It then only reads CPUID, and a LaunchDaemon
+arms it (SVM on every CPU, traps registered, `kern.hv_support=1`) once per boot:
+
+```bash
+make tools && sudo ./scripts/autoarm/install.sh      # --uninstall removes it
+```
+
+If an arm attempt never finishes (a panic), the next boot stays inert. Remove
+`/var/db/amd-vt-mac/arm-in-progress` to try again. Log: `/var/log/amd-vt-mac-arm.log`.
+
 Roadmap: validate containers (Docker, Podman, Kubernetes) and QEMU on the reference host, remove the
 need for `tsc=reliable` in Linux guests, then Parallels Desktop and VMware Fusion.
 

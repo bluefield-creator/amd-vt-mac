@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.bluefield.amd-vt-mac.arm</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/local/libexec/amd-vt-mac/arm-at-boot.sh</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardOutPath</key>
+	<string>/var/log/amd-vt-mac-arm.log</string>
+	<key>StandardErrorPath</key>
+	<string>/var/log/amd-vt-mac-arm.log</string>
+</dict>
+</plist>
