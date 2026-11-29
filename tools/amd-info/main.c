@@ -3,7 +3,7 @@
  *
  *   amd-info                 CPU / SVM summary (same as `info`)
  *   amd-info info
- *   amd-info log [-f]        dump the kernel log ring, -f keeps following it
+ *   amd-info log [-f]        dump the kernel log ring, -f keeps following it (root)
  *   amd-info stats           event counters
  *   amd-info level <0-5>     set kernel log level (root)
  *   amd-info selftest        verify SVM state on every CPU (root, needs amdhv_enable_svm=1)
@@ -126,8 +126,8 @@ static int cmd_log(io_connect_t conn, int follow)
         kern_return_t kr = IOConnectCallMethod(conn, kAMDHVMethodReadLog, &cursor, 1, NULL, 0, NULL,
                                                NULL, &chunk, &outSize);
         if (kr != KERN_SUCCESS || outSize != sizeof(chunk)) {
-            fprintf(stderr, "ReadLog failed: 0x%x (size %zu, expected %zu)\n", kr, outSize,
-                    sizeof(chunk));
+            fprintf(stderr, "ReadLog failed: 0x%x (size %zu, expected %zu)%s\n", kr, outSize,
+                    sizeof(chunk), kr == kIOReturnNotPrivileged ? " (run with sudo)" : "");
             return 1;
         }
 

@@ -197,7 +197,7 @@ that `Npt::lookup()` strips.
 
 | Topic | Note |
 | --- | --- |
-| Entitlements | Apple requires `com.apple.security.hypervisor`. AMDHV native mode does **not** check it: an unsigned process as uid 501 created a VM and vCPU in the validation run. The repo tools are still signed with the entitlement for Apple's framework. |
+| Entitlements | `hv_vm_create` requires `com.apple.security.hypervisor` (or the legacy `com.apple.vm.hypervisor`), as AppleHV does; without it the call returns `HV_DENIED`. Upstream AMDHV did not check it. |
 | `hv_vm_destroy` | Client-visible answer with a live vCPU is `HV_ERROR`, not `HV_BUSY`; call after the last `hv_vcpu_destroy`. |
 | Limits | 64 vCPUs (65th → `HV_ERROR`), 64 address spaces (65th → `HV_NO_RESOURCES`), 16 GiB per single map. |
 | `HV_CAP_ADDRSPACEMAX` | Verified directly on this host: success, value 64. It is framework-side, not a kext trap. |

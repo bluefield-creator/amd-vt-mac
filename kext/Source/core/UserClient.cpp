@@ -21,8 +21,8 @@ bool com_amdhv_AMDHVUserClient::initWithTask(task_t owningTask, void *securityTo
     fIsAdmin = clientHasPrivilege(securityToken, kIOClientPrivilegeAdministrator) ==
                kIOReturnSuccess;
     /*
-     * Read-only methods (info, log, stats) are open to everyone. Methods that
-     * change state need root (fIsAdmin).
+     * Read-only methods (info, stats) are open to everyone. Reading the log
+     * and methods that change state need root (fIsAdmin).
      */
     return true;
 }
@@ -114,6 +114,7 @@ IOReturn com_amdhv_AMDHVUserClient::sReadLog(OSObject *target, void *,
                                                      IOExternalMethodArguments *args)
 {
     AMDHV_ME();
+    AMDHV_ADMIN();
     /* Fill IOKit's own output buffer directly, 4 KiB is too much for the kernel stack. */
     amdhv::log::read(args->scalarInput[0], (AMDHVLogChunk *)args->structureOutput);
     return kIOReturnSuccess;
