@@ -33,7 +33,11 @@ public:
     /* Returns false when SVM is not active. */
     bool runSelfTest(uint32_t *ok, uint32_t *total);
 
+    IOReturn setSvmEnabled(bool on, uint32_t *activeCpus);
+
 private:
+    bool svmEligible();
+
     static IOReturn sleepWakeHandler(void *target, void *refCon, UInt32 messageType,
                                      IOService *provider, void *messageArgument,
                                      vm_size_t argSize);
@@ -41,6 +45,7 @@ private:
     AMDHVInfo     fInfo;
     IONotifier *fPMNotifier;
     bool        fSelfTest;
+    volatile bool fSvmTransitionInProgress;
 };
 
 #endif /* AMDHV_HPP */

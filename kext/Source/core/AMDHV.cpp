@@ -80,14 +80,7 @@ bool com_amdhv_AMDHV::start(IOService *provider)
 
     registerService();
 
-    if (!fInfo.vendorIsAmd || !fInfo.svmSupported) {
-        AMDHV_WARN("no SVM on this CPU, diagnostics only");
-    } else if (fInfo.svmDisabledByBios) {
-        AMDHV_WARN("SVM is disabled in firmware (VM_CR.SVMDIS), enable 'SVM Mode' in BIOS");
-    } else if (fInfo.nCpusSvmUsable != fInfo.nCpus) {
-        AMDHV_WARN("SVM is usable on only %u of %u CPUs, refusing to enable", fInfo.nCpusSvmUsable,
-                 fInfo.nCpus);
-    } else {
+    if (svmEligible()) {
         /* Enabling SVM changes CPU state, so it is opt-in. */
         uint32_t enable = 0;
         bootArgValue("amdhv_enable_svm", &enable);
@@ -99,11 +92,55 @@ bool com_amdhv_AMDHV::start(IOService *provider)
                 amdhv::svm::verifyAll(&ok, &total);
             }
         } else {
-            AMDHV_INFO("probe only; add boot-arg amdhv_enable_svm=1 to enable SVM");
+            AMDHV_INFO("probe only; add boot-arg amdhv_enable_svm=1 or run `amd-info arm` to enable SVM");
         }
     }
     amdhv::hv::start(this);        /* the native front end, only with boot-arg amdhv_hv=1 */
     return true;
+}
+
+bool com_amdhv_AMDHV::svmEligible()
+{
+    if (!fInfo.vendorIsAmd || !fInfo.svmSupported) {
+        AMDHV_WARN("no SVM on this CPU, diagnostics only");
+        return false;
+    }
+    if (fInfo.svmDisabledByBios) {
+        AMDHV_WARN("SVM is disabled in firmware (VM_CR.SVMDIS), enable 'SVM Mode' in BIOS");
+        return false;
+    }
+    if (fInfo.nCpusSvmUsable != fInfo.nCpus) {
+        AMDHV_WARN("SVM is usable on only %u of %u CPUs, refusing to enable", fInfo.nCpusSvmUsable,
+                 fInfo.nCpus);
+        return false;
+    }
+    return true;
+}
+
+IOReturn com_amdhv_AMDHV::setSvmEnabled(bool on, uint32_t *activeCpus)
+{
+    if (__atomic_exchange_n(&fSvmTransitionInProgress, true, __ATOMIC_ACQ_REL))
+        return kIOReturnBusy;
+    IOReturn rc = kIOReturnSuccess;
+    if (on && amdhv::svm::activeCpuCount() == 0) {
+        if (svmEligible()) {
+            AMDHV_INFO("enabling SVM at runtime (EFER.SVME and VM_HSAVE_PA on every CPU)");
+            if (!amdhv::svm::enableAll())
+                rc = kIOReturnError;
+        } else {
+            rc = kIOReturnUnsupported;
+        }
+    } else if (!on) {
+        if (amdhv::hv::registered()) {
+            rc = kIOReturnBusy;
+        } else {
+            AMDHV_INFO("disabling SVM at runtime");
+            amdhv::svm::disableAll();
+        }
+    }
+    *activeCpus = amdhv::svm::activeCpuCount();
+    __atomic_store_n(&fSvmTransitionInProgress, false, __ATOMIC_RELEASE);
+    return rc;
 }
 
 void com_amdhv_AMDHV::stop(IOService *provider)

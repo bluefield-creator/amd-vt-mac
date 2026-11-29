@@ -62,7 +62,8 @@ enum {
     kAMDHVHvMode    = 1,   /* value 0: unregister the traps; 1: register, answer HV_UNSUPPORTED to unimplemented traps; 2: register, answer success */
     kAMDHVHvSysctl  = 2,   /* value 0/1: kern.hv_support shows 1 (needs the traps registered) */
     kAMDHVHvTpr     = 3,   /* value 0/1: offer the TPR shadow to the VMs created from now on (default 1, boot-arg amdhv_tpr_shadow) */
-    kAMDHVHvSvmRescan = 4  /* debugging: look for CPUs that came online late and turn SVM on there; state[1] is how many were enabled */
+    kAMDHVHvSvmRescan = 4, /* debugging: look for CPUs that came online late and turn SVM on there; state[1] is how many were enabled */
+    kAMDHVHvSvm     = 5    /* value 1: turn SVM on at runtime, 0: off (refused while the traps are registered); state[1] is the active CPU count */
 };
 /* state bits returned in scalarOutput[0] */
 enum { kAMDHVHvStateRegistered = 1u << 0, kAMDHVHvStateSysctl = 1u << 1, kAMDHVHvStateTpr = 1u << 2 };

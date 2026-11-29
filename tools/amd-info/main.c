@@ -7,7 +7,9 @@
  *   amd-info stats           event counters
  *   amd-info level <0-5>     set kernel log level (root)
  *   amd-info selftest        verify SVM state on every CPU (root, needs amdhv_enable_svm=1)
- *   amd-info hv [status | mode 0|1|2 | sysctl 0|1 | tpr 0|1 | rescan]
+ *   amd-info arm             SVM on, traps registered, kern.hv_support 1 (root)
+ *   amd-info disarm          the reverse (root)
+ *   amd-info hv [status | svm 0|1 | mode 0|1|2 | sysctl 0|1 | tpr 0|1 | rescan]
  */
 #include <IOKit/IOKitLib.h>
 #include <stdio.h>
@@ -236,10 +238,50 @@ static int cmd_level(io_connect_t conn, const char *arg)
  *
  * @return Zero on success, non-zero on error.
  */
+static kern_return_t hv_control(io_connect_t conn, uint32_t cmd, uint32_t value, uint64_t out[2])
+{
+    uint64_t in[2] = { cmd, value };
+    uint32_t outCnt = 2;
+    return IOConnectCallScalarMethod(conn, kAMDHVMethodHvControl, in, 2, out, &outCnt);
+}
+
+static int hv_steps(io_connect_t conn, const uint32_t steps[][2], size_t n, const char *done)
+{
+    static const char *const names[] = { "status", "mode", "sysctl", "tpr", "rescan", "svm" };
+    uint64_t out[2] = { 0, 0 };
+    for (size_t i = 0; i < n; i++) {
+        kern_return_t kr = hv_control(conn, steps[i][0], steps[i][1], out);
+        if (kr != KERN_SUCCESS) {
+            fprintf(stderr, "hv %s %u failed: 0x%x%s\n", names[steps[i][0]], steps[i][1], kr,
+                    getuid() ? " (run with sudo)" : "");
+            return 1;
+        }
+        if (steps[i][0] == kAMDHVHvSvm)
+            printf("SVM active on %llu CPUs\n", (unsigned long long)out[1]);
+    }
+    puts(done);
+    return 0;
+}
+
+static int cmd_arm(io_connect_t conn)
+{
+    static const uint32_t steps[][2] = { { kAMDHVHvSvm, 1 }, { kAMDHVHvMode, 1 }, { kAMDHVHvSysctl, 1 } };
+    return hv_steps(conn, steps, sizeof(steps) / sizeof(steps[0]), "armed: kern.hv_support is 1");
+}
+
+static int cmd_disarm(io_connect_t conn)
+{
+    static const uint32_t steps[][2] = { { kAMDHVHvSysctl, 0 }, { kAMDHVHvMode, 0 }, { kAMDHVHvSvm, 0 } };
+    return hv_steps(conn, steps, sizeof(steps) / sizeof(steps[0]), "disarmed: traps unregistered, SVM off");
+}
+
 static int cmd_hv(io_connect_t conn, int argc, char **argv)
 {
     uint64_t in[2] = { kAMDHVHvGet, 0 }, out[2] = { 0, 0 };
-    if (argc > 2 && !strcmp(argv[2], "mode") && argc > 3) {
+    if (argc > 2 && !strcmp(argv[2], "svm") && argc > 3) {
+        in[0] = kAMDHVHvSvm;
+        in[1] = strtoul(argv[3], NULL, 10);
+    } else if (argc > 2 && !strcmp(argv[2], "mode") && argc > 3) {
         in[0] = kAMDHVHvMode;
         in[1] = strtoul(argv[3], NULL, 10);
     } else if (argc > 2 && !strcmp(argv[2], "sysctl") && argc > 3) {
@@ -251,21 +293,22 @@ static int cmd_hv(io_connect_t conn, int argc, char **argv)
     } else if (argc > 2 && !strcmp(argv[2], "rescan")) {
         in[0] = kAMDHVHvSvmRescan;
     } else if (argc > 2 && strcmp(argv[2], "status")) {
-        fprintf(stderr, "usage: amd-info hv [status | mode 0|1|2 | sysctl 0|1 | tpr 0|1 | rescan]\n");
+        fprintf(stderr, "usage: amd-info hv [status | svm 0|1 | mode 0|1|2 | sysctl 0|1 | tpr 0|1 | rescan]\n");
         return 2;
     }
-    uint32_t outCnt = 2;
-    kern_return_t kr = IOConnectCallScalarMethod(conn, kAMDHVMethodHvControl, in, 2, out, &outCnt);
+    kern_return_t kr = hv_control(conn, (uint32_t)in[0], (uint32_t)in[1], out);
     if (kr != KERN_SUCCESS) {
         fprintf(stderr, "HvControl failed: 0x%x%s\n", kr, getuid() ? " (run with sudo)" : "");
         return 1;
     }
-    if (in[0] == kAMDHVHvSvmRescan)
+    if (in[0] == kAMDHVHvSvm)
+        printf("SVM active on %llu CPUs\n", (unsigned long long)out[1]);
+    else if (in[0] == kAMDHVHvSvmRescan)
         printf("rescan: SVM turned on for %llu more CPUs (see `amd-info` for the totals)\n", (unsigned long long)out[1]);
     else
-    printf("hv front end: %s, mode %llu, kern.hv_support %s, TPR shadow %s\n", (out[0] & kAMDHVHvStateRegistered) ? "registered" : "not registered",
-           (unsigned long long)out[1], (out[0] & kAMDHVHvStateSysctl) ? "replaced (shows 1)" : "untouched",
-           (out[0] & kAMDHVHvStateTpr) ? "offered" : "not offered");
+        printf("hv front end: %s, mode %llu, kern.hv_support %s, TPR shadow %s\n", (out[0] & kAMDHVHvStateRegistered) ? "registered" : "not registered",
+               (unsigned long long)out[1], (out[0] & kAMDHVHvStateSysctl) ? "replaced (shows 1)" : "untouched",
+               (out[0] & kAMDHVHvStateTpr) ? "offered" : "not offered");
     return 0;
 }
 
@@ -287,7 +330,7 @@ static int cmd_selftest(io_connect_t conn)
     }
 
     if (out[1] == 0) {
-        puts("selftest: SVM is not active (boot with amdhv_enable_svm=1)");
+        puts("selftest: SVM is not active (run `sudo amd-info arm`, or boot with amdhv_enable_svm=1)");
         return 1;
     }
     printf("selftest: %llu of %llu CPUs ok\n", (unsigned long long)out[0],
@@ -309,7 +352,7 @@ int main(int argc, char **argv)
     const char *cmd = argc > 1 ? argv[1] : "info";
 
     if (!strcmp(cmd, "-h") || !strcmp(cmd, "--help") || !strcmp(cmd, "help")) {
-        puts("usage: amd-info [info | log [-f] | stats | level <0-5> | selftest | hv [status | mode 0|1|2 | sysctl 0|1 | tpr 0|1 | rescan]]");
+        puts("usage: amd-info [info | log [-f] | stats | level <0-5> | selftest | arm | disarm | hv [status | svm 0|1 | mode 0|1|2 | sysctl 0|1 | tpr 0|1 | rescan]]");
         return 0;
     }
 
@@ -330,6 +373,10 @@ int main(int argc, char **argv)
         rc = cmd_selftest(conn);
     else if (!strcmp(cmd, "hv"))
         rc = cmd_hv(conn, argc, argv);
+    else if (!strcmp(cmd, "arm"))
+        rc = cmd_arm(conn);
+    else if (!strcmp(cmd, "disarm"))
+        rc = cmd_disarm(conn);
     else {
         fprintf(stderr, "unknown command '%s', try: amd-info help\n", cmd);
         rc = 2;

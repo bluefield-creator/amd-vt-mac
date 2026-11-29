@@ -133,6 +133,12 @@ IOReturn com_amdhv_AMDHVUserClient::sSetLogLevel(OSObject *target, void *,
     return kIOReturnSuccess;
 }
 
+static uint64_t hvStateBits()
+{
+    return (amdhv::hv::registered() ? kAMDHVHvStateRegistered : 0) | (amdhv::hv::sysctlTaken() ? kAMDHVHvStateSysctl : 0) |
+           (amdhv::hv::tprShadow() ? kAMDHVHvStateTpr : 0);
+}
+
 IOReturn com_amdhv_AMDHVUserClient::sHvControl(OSObject *target, void *,
                                                        IOExternalMethodArguments *args)
 {
@@ -144,8 +150,18 @@ IOReturn com_amdhv_AMDHVUserClient::sHvControl(OSObject *target, void *,
     if (cmd == kAMDHVHvSvmRescan) {
         AMDHV_ADMIN();
         uint32_t enabled = amdhv::svm::rescan();
-        args->scalarOutput[0] = (amdhv::hv::registered() ? kAMDHVHvStateRegistered : 0) | (amdhv::hv::sysctlTaken() ? kAMDHVHvStateSysctl : 0) | (amdhv::hv::tprShadow() ? kAMDHVHvStateTpr : 0);
+        args->scalarOutput[0] = hvStateBits();
         args->scalarOutput[1] = enabled;
+        return kIOReturnSuccess;
+    }
+    if (cmd == kAMDHVHvSvm) {
+        AMDHV_ADMIN();
+        uint32_t activeCpus = 0;
+        const IOReturn rc = me->fOwner->setSvmEnabled(value != 0, &activeCpus);
+        if (rc != kIOReturnSuccess)
+            return rc;
+        args->scalarOutput[0] = hvStateBits();
+        args->scalarOutput[1] = activeCpus;
         return kIOReturnSuccess;
     }
     if (cmd != kAMDHVHvGet) {
@@ -156,7 +172,7 @@ IOReturn com_amdhv_AMDHVUserClient::sHvControl(OSObject *target, void *,
         if (!ok)
             return cmd > kAMDHVHvTpr ? kIOReturnBadArgument : (cmd == kAMDHVHvSysctl ? kIOReturnUnsupported : kIOReturnNotReady);
     }
-    args->scalarOutput[0] = (amdhv::hv::registered() ? kAMDHVHvStateRegistered : 0) | (amdhv::hv::sysctlTaken() ? kAMDHVHvStateSysctl : 0) | (amdhv::hv::tprShadow() ? kAMDHVHvStateTpr : 0);
+    args->scalarOutput[0] = hvStateBits();
     args->scalarOutput[1] = amdhv::hv::mode();
     return kIOReturnSuccess;
 }
