@@ -49,8 +49,6 @@ class com_amdhv_AMDHVVmShared : public OSObject {
 public:
     /* `owner` is the task that created it (a vCPU may only join from the same task). */
     static com_amdhv_AMDHVVmShared *create(task_t owner, IOReturn *err);
-    /* Looks a VM up by id; takes a reference, nullptr when there is none or it belongs to another task. */
-    static com_amdhv_AMDHVVmShared *find(uint64_t id, task_t owner);
 
     bool init() override;
     void free() override;
@@ -87,16 +85,21 @@ public:
         IOMemoryDescriptor *md;
         uint64_t            live;
         IODirection         dir;      /* what prepare() was called with: complete() must use the same */
+
+        bool wiredForWriting() const { return (dir & kIODirectionIn) != 0; }
     };
 
-    /* Copy `n` bytes at guest physical `gpa` in `space` into `dst`. Caller holds rw(). */
+    /* Copy `n` bytes at guest physical `gpa` in `space` into `dst`. guestBytes takes rw() for reading itself;
+     * guestBytesLocked expects the caller to hold it already. */
     bool guestBytes(uint32_t space, uint64_t gpa, void *dst, size_t n);
+    bool guestBytesLocked(uint32_t space, uint64_t gpa, void *dst, size_t n);
 
 private:
     bool     setup(task_t owner);
     IOReturn mapDescriptorLocked(amdhv::npt::Table &table, IOMemoryDescriptor *md, uint64_t gpa,
                                  uint64_t size, uint32_t perm);
-    static void dropPage(Backing *b);
+    bool     withinMapLimitsLocked(const amdhv::npt::Table &table, uint64_t gpa, uint64_t size) const;
+    void        dropPage(Backing *b);
     static void releaseOwner(void *ctx, void *owner);
     amdhv::npt::Table *tableFor(uint32_t space);      /* caller holds fRw */
 
@@ -109,6 +112,7 @@ private:
     amdhv::npt::Table           fSpaces[amdhv::space::kMax];
     amdhv::space::Pool          fSpaceIds;
     uint64_t                  fPagesMapped;
+    uint64_t                  fLiveBackings;
     volatile uint64_t         fTlbGen;    /* bumped whenever the nested page tables change */
     hv_ion_grp_t             *fIon;       /* xnu's PIO notifier group, owned by this VM */
 };
@@ -210,7 +214,7 @@ private:
     volatile uint32_t         fForceTlbFlush;    /* hv_vcpu_invalidate_tlb asked for a flush */
     uint64_t                  fTlbGenSeen;       /* the tlbGen this vCPU last flushed for */
     uint64_t                  fSleepEpoch;       /* svm::sleepEpoch() this VMCB was last valid for */
-    uint32_t                  fAsid;             /* this vCPU's SVM ASID (0 = none, share the host's) */
+    uint32_t                  fAsid;             /* this vCPU's SVM ASID, never 0: creation fails when the pool is empty */
     volatile uint32_t         fSpace;            /* hv_vm_space_t this vCPU runs in (0 = default) */
     bool                      fHasFlushByAsid;   /* CPUID Fn8000_000A EDX bit 6: TLB_CONTROL 3 is valid */
     bool                      fHasVmcbClean;     /* CPUID Fn8000_000A EDX bit 5: VMCB clean bits are valid */
