@@ -50,8 +50,11 @@ N=$(/usr/libexec/PlistBuddy -c 'Print :Kernel:Add' "$PLIST" | grep -c BundlePath
 /usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:BundlePath string AMDHV.kext" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:Comment string AMDHV - Hypervisor.framework on AMD" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:Enabled bool true" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:ExecutablePath string AMDHV.kext/Contents/MacOS/AMDHV" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:PlistPath string AMDHV.kext/Contents/Info.plist" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:Arch string x86_64" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:ExecutablePath string Contents/MacOS/AMDHV" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:PlistPath string Contents/Info.plist" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:MinKernel string" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:MaxKernel string" "$PLIST"
 ```
 
 The fields are:
@@ -61,8 +64,9 @@ The fields are:
 | `BundlePath` | `AMDHV.kext` (relative to `EFI/OC/Kexts/`) |
 | `Comment` | anything descriptive |
 | `Enabled` | `true` |
-| `ExecutablePath` | `AMDHV.kext/Contents/MacOS/AMDHV` |
-| `PlistPath` | `AMDHV.kext/Contents/Info.plist` |
+| `Arch` | `x86_64` |
+| `ExecutablePath` | `Contents/MacOS/AMDHV` (relative to the bundle) |
+| `PlistPath` | `Contents/Info.plist` (relative to the bundle) |
 | `MinKernel` / `MaxKernel` | leave empty — do not restrict the macOS version |
 
 OpenCore also accepts paths relative to the kext bundle itself (`Contents/MacOS/AMDHV`,
