@@ -1,3 +1,17 @@
+# amd-vt-mac
+
+AMD-V (SVM) for `Hypervisor.framework` on OpenCore Hackintoshes. A fork of
+[AMDHV](https://github.com/nofendian17/amdhv) (MIT, © Illia Haidai), with its full history.
+Reference host: Ryzen 7 5700X3D on macOS 26.7.3.
+
+- Background, prior work and why this is a fork: [docs/RESEARCH.md](docs/RESEARCH.md)
+- Podman and Kubernetes: [docs/PODMAN_KUBERNETES.md](docs/PODMAN_KUBERNETES.md)
+
+Roadmap: validate containers (Docker, Podman, Kubernetes) and QEMU on the reference host, remove the
+need for `tsc=reliable` in Linux guests, then Parallels Desktop and VMware Fusion.
+
+The upstream README follows.
+
 # AMDHV
 
 Run **Hypervisor.framework** guests on a **Hackintosh with an AMD CPU** — Docker/VZ, VirtualBox and
