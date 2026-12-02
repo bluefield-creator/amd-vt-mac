@@ -20,6 +20,56 @@ amd-vt-mac is a kernel extension that registers with macOS in place of AppleHV a
 same interface on AMD-V (SVM). The unmodified `Hypervisor.framework` and
 `Virtualization.framework` run on it, so clients need no patches.
 
+## A fork of AMDHV
+
+amd-vt-mac is a fork of [AMDHV](https://github.com/nofendian17/amdhv) 0.5.0, kept with its full
+history. It hardens the kext, fixes guest correctness bugs, and adds an inert install that is armed
+after boot.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Security</h3>
+      <ul>
+        <li>VM creation requires the <code>com.apple.security.hypervisor</code> entitlement, as on Apple's AppleHV. Any local process could create VMs before.</li>
+        <li><code>hv_vm_protect</code> can no longer make memory that was only readable writable, which let a guest write into root-owned files.</li>
+        <li>Fixed a use-after-free when a VM call raced the VM's destruction.</li>
+        <li>Per-VM limits on wired guest memory, page tables and mappings.</li>
+        <li>The kernel log is root-only and holds no kernel or physical addresses.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Host safety</h3>
+      <ul>
+        <li><code>#DB</code>, <code>#AC</code> and <code>#MC</code> are always intercepted, so a guest can no longer hang a host core in an exception loop, and machine checks reach macOS.</li>
+        <li>Unmapping and protecting large ranges skips what isn't mapped, instead of locking up the process.</li>
+        <li>Fixed a deadlock on the in-kernel APIC path.</li>
+        <li>An exhausted ASID pool fails vCPU creation instead of running guests with the host's ASID.</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Guest correctness</h3>
+      <ul>
+        <li>The guest TSC stays consistent across vCPUs and monotonic across sleep, so Linux keeps its <code>tsc</code> clocksource without <code>tsc=reliable</code>.</li>
+        <li><code>SPEC_CTRL</code> and <code>PRED_CMD</code> are virtualized, so guest IBRS, STIBP, SSBD and IBPB take effect, with an IBPB between VMs.</li>
+        <li>Nested page faults report the faulting address and qualification correctly.</li>
+        <li>The guest CPL follows SS and mode changes.</li>
+        <li>CR0 writes use the selective intercept, so <code>CLTS</code> no longer exits.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Install and operation</h3>
+      <ul>
+        <li>The kext boots inert and is armed at runtime with <code>amd-info arm</code>, or at every boot by a LaunchDaemon that stays inert after a failed arm.</li>
+        <li>Arming rescans for CPUs that came online after the kext started, which on macOS 26 is all but the boot CPU.</li>
+        <li><code>install-to-efi.sh</code> writes the kext paths OpenCore expects.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
 ## Compatibility
 
 ### Works
