@@ -13,10 +13,6 @@ The probe forks/execs itself for the four probes that need a task without a VM (
 variant, a second `hv_vm_create`, the vCPU count and the full API matrix). Everything else runs in
 one task.
 
-The enablement, SVM-core and framework checklist behind this matrix — including what is deliberately
-not implemented and the gap register — is in
-[COMPATIBILITY_CHECKLIST.md](COMPATIBILITY_CHECKLIST.md).
-
 Version caveat: the probe records below were measured on the 2026-11-23 validation build (AMDHV
 0.2.0). The current tree is **v0.3.3** (`CHANGELOG.md`, tag `v0.3.3`; `kext/Makefile` stamps that
 tag into the built `Info.plist`, whose committed fallback is 0.3.0). The current tree's `make test`

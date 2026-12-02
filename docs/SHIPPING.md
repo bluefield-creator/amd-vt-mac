@@ -91,7 +91,7 @@ No data migration is involved — guest disks belong to the clients, not AMDHV.
 - [ ] Beta hosts tested with `amdhv_apic=1`
 - [ ] Failure counters still 0 after one hour of real guest use
 - [ ] Rollback kext (v0.2.0) and config backup verified present
-- [ ] Documentation: README boot-args table, CAPABILITIES, COMPATIBILITY_CHECKLIST, APIC_PENDING
+- [ ] Documentation: README boot-args table, CAPABILITIES, APIC_PENDING
 
 ## 7. Client retest (2026-11-23, kext `FCF902DB`)
 

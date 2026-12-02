@@ -339,7 +339,7 @@ inline unsigned pendingVector(const IoApicState &s)
 }
 
 /* Wire formats of the two task-trap-10 calls that inject interrupts. Decoded from the framework's
- * own argument blocks (see docs/COMPATIBILITY_CHECKLIST.md); the IOAPIC entry layout is the one
+ * own argument blocks; the IOAPIC entry layout is the one
  * Apple documents for hv_vm_send_ioapic_intr and AMD APM Vol.2 uses for the I/O APIC RTE.
  * Source: https://developer.apple.com/documentation/hypervisor/hv_vm_send_ioapic_intr
  *         https://developer.apple.com/documentation/hypervisor/hv_vm_lapic_set_intr */
