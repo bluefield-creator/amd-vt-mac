@@ -1,6 +1,6 @@
 /*
  * exitinfo_test.cpp - host tests for the exit-info payload the framework reads
- * from the vCPU's read-only page (see docs/CAPABILITIES.md).
+ * from the vCPU's read-only page.
  */
 #include <stdio.h>
 #include <stdint.h>

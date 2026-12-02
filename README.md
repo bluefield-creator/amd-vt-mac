@@ -76,7 +76,7 @@ after boot.
 
 | Client | Notes |
 | --- | --- |
-| QEMU `-accel hvf` | Linux guests boot and run hardware-accelerated, with a stable TSC clocksource. Use `-cpu host,+invtsc`. |
+| QEMU `-accel hvf` | Linux guests boot and run hardware-accelerated, with a stable TSC clocksource. See [docs/QEMU.md](docs/QEMU.md). |
 | Podman 5 (`applehv`) | `podman machine` runs on Virtualization.framework through vfkit; containers run. Use the official 5.x `podman-installer-macos-amd64.pkg`. |
 | Hypervisor.framework API | All 79 public x86 functions answer (`hvf-probe --matrix`). |
 
@@ -97,7 +97,7 @@ after a sleep.
 ### Not yet tested
 
 Docker Desktop, colima, Kiri, VirtualBox 7, the Android emulator, Kubernetes (kind, minikube,
-colima k3s) and Windows guests. Per-client notes from upstream are in [docs/CLIENTS.md](docs/CLIENTS.md).
+colima k3s) and Windows guests.
 
 ## Requirements
 
@@ -117,8 +117,8 @@ make kext tools   # build/AMDHV.kext, build/amd-info, build/hvf-smoke, build/hvf
 The kext boots inert and is armed once the system is up, so a fault while arming never stops the
 Mac from booting.
 
-1. Copy `build/AMDHV.kext` to `EFI/OC/Kexts/` and add its `Kernel → Add` entry: steps 1–3 and 5 of
-   [docs/INSTALL_TO_EFI.md](docs/INSTALL_TO_EFI.md). Skip step 4; no boot-args are needed.
+1. Copy `build/AMDHV.kext` to `EFI/OC/Kexts/` and add its `Kernel → Add` entry, with no boot-args:
+   [docs/INSTALL_TO_EFI.md](docs/INSTALL_TO_EFI.md).
 2. Reboot.
 3. Install the boot-time arming daemon:
    ```bash
@@ -181,7 +181,7 @@ Only one hypervisor kext can register: remove RyzenHV or AMDHV from the EFI firs
 | `tools/` | `amd-info`, `hvf-smoke`, `hvf-probe` |
 | `scripts/` | EFI install, boot-time arming, symbol check |
 | `tests/` | Host unit tests |
-| `docs/` | Install, client and API references |
+| `docs/` | EFI install and QEMU guides |
 
 ## Credits
 

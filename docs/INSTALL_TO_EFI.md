@@ -1,22 +1,16 @@
-# Manual install to the OpenCore EFI
+# Install to the OpenCore EFI
 
-This is the raw, step-by-step equivalent of `scripts/install-to-efi.sh`, for when you want to do
-each change yourself or the script cannot parse your `config.plist`.
+The kext is added with no boot-args, so it boots inert and is armed after login by the LaunchDaemon
+(`scripts/autoarm/install.sh`). Build it first with `make kext tools`, and keep a working EFI
+without the kext to fall back on.
 
-Work from the repo root after building the kext (`make kext`). Keep a bootable EFI **without**
-AMDHV so you can recover from a bad edit.
-
-## 1. Mount the EFI partition and back up the config
+## 1. Mount the EFI and back up the config
 
 ```bash
-diskutil list                      # find the EFI partition, e.g. disk0s1
-sudo diskutil mount disk0s1        # adjust the disk identifier; should appear at /Volumes/EFI
-ls /Volumes/EFI/EFI/OC             # must contain config.plist and Kexts/
-```
-
-```bash
+diskutil list                      # the EFI partition of the boot disk, e.g. disk0s1
+sudo diskutil mount disk0s1
 PLIST=/Volumes/EFI/EFI/OC/config.plist
-cp -p "$PLIST" "$PLIST.manual-backup"
+cp -p "$PLIST" "$PLIST.pre-amdhv"
 ```
 
 ## 2. Copy the kext
@@ -26,137 +20,52 @@ rm -rf /Volumes/EFI/EFI/OC/Kexts/AMDHV.kext
 ditto build/AMDHV.kext /Volumes/EFI/EFI/OC/Kexts/AMDHV.kext
 ```
 
-Check what was copied:
+## 3. Add the Kernel → Add entry
 
-```bash
-/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
-  /Volumes/EFI/EFI/OC/Kexts/AMDHV.kext/Contents/Info.plist   # com.amdhv.AMDHV
-```
-
-## 3. Add the Kernel → Add entry by hand
-
-If your config has no `Kernel` → `Add` array, create it first:
-
-```bash
-/usr/libexec/PlistBuddy -c 'Add :Kernel dict' "$PLIST"       # only if :Kernel is missing
-/usr/libexec/PlistBuddy -c 'Add :Kernel:Add array' "$PLIST"  # only if :Kernel:Add is missing
-```
-
-Append a new entry. `N` must be the next free index in the array:
+Skip this when `Print :Kernel:Add` already lists `AMDHV.kext`.
 
 ```bash
 N=$(/usr/libexec/PlistBuddy -c 'Print :Kernel:Add' "$PLIST" | grep -c BundlePath || true)
-/usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N dict" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:BundlePath string AMDHV.kext" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:Comment string AMDHV - Hypervisor.framework on AMD" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:Enabled bool true" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:Arch string x86_64" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:ExecutablePath string Contents/MacOS/AMDHV" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:PlistPath string Contents/Info.plist" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:MinKernel string" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :Kernel:Add:$N:MaxKernel string" "$PLIST"
-```
-
-The fields are:
-
-| field | value |
-| --- | --- |
-| `BundlePath` | `AMDHV.kext` (relative to `EFI/OC/Kexts/`) |
-| `Comment` | anything descriptive |
-| `Enabled` | `true` |
-| `Arch` | `x86_64` |
-| `ExecutablePath` | `Contents/MacOS/AMDHV` (relative to the bundle) |
-| `PlistPath` | `Contents/Info.plist` (relative to the bundle) |
-| `MinKernel` / `MaxKernel` | leave empty — do not restrict the macOS version |
-
-OpenCore also accepts paths relative to the kext bundle itself (`Contents/MacOS/AMDHV`,
-`Contents/Info.plist`); the EFI on the reference machine uses that form with `Arch = Any`.
-Both work — do not add both entries.
-
-Skip this step entirely if `Print :Kernel:Add` already shows an `AMDHV.kext` entry.
-
-## 4. Add the boot-args
-
-The two required arguments are `amdhv_enable_svm=1` and `amdhv_hv=1`. They live in the GUID
-`7C436110-AB2A-4BBB-A880-FE41995C9F82` under `NVRAM → Add`:
-
-```bash
-/usr/libexec/PlistBuddy -c \
-  'Print :NVRAM:Add:7C436110-AB2A-4BBB-A880-FE41995C9F82:boot-args' "$PLIST"
-```
-
-`Set` replaces the whole string, so include your existing arguments. On the reference machine the
-final value is:
-
-```
--v alcid=1 revcpu=1 amdhv_enable_svm=1 amdhv_hv=1 agdpmod=pikera vsmchbkp=0
-```
-
-```bash
-/usr/libexec/PlistBuddy -c \
-  'Set :NVRAM:Add:7C436110-AB2A-4BBB-A880-FE41995C9F82:boot-args -v alcid=1 revcpu=1 amdhv_enable_svm=1 amdhv_hv=1 agdpmod=pikera vsmchbkp=0' \
+/usr/libexec/PlistBuddy \
+  -c "Add :Kernel:Add:$N dict" \
+  -c "Add :Kernel:Add:$N:Arch string x86_64" \
+  -c "Add :Kernel:Add:$N:BundlePath string AMDHV.kext" \
+  -c "Add :Kernel:Add:$N:Comment string amd-vt-mac" \
+  -c "Add :Kernel:Add:$N:Enabled bool true" \
+  -c "Add :Kernel:Add:$N:ExecutablePath string Contents/MacOS/AMDHV" \
+  -c "Add :Kernel:Add:$N:MaxKernel string" \
+  -c "Add :Kernel:Add:$N:MinKernel string" \
+  -c "Add :Kernel:Add:$N:PlistPath string Contents/Info.plist" \
   "$PLIST"
 ```
 
-Only `amdhv_enable_svm=1 amdhv_hv=1` are AMDHV's own. The others are host-specific: `revcpu=1`
-helps AMD topologies, and `vsmchbkp=0` works around a Lilu/VirtualSMC `resetSystem` panic seen on
-this machine — it is not an AMDHV requirement. Optional AMDHV flags such as `amdhv_apic=1`
-(in-kernel APIC) or `amdhv_asid=0` (no per-vCPU ASIDs) are not added by the installer; add them to
-the same `boot-args` string by hand when needed. See the [boot-args table](../README.md#boot-args).
+`BundlePath` is relative to `EFI/OC/Kexts/`; `ExecutablePath` and `PlistPath` are relative to the
+bundle. Leave `MinKernel` and `MaxKernel` empty.
 
-## 5. Validate the plist before rebooting
+## 4. Validate
 
-```bash
-plutil -lint "$PLIST"
-/usr/libexec/PlistBuddy -c 'Print :Kernel:Add' "$PLIST" | grep -A6 'AMDHV.kext'
-/usr/libexec/PlistBuddy -c \
-  'Print :NVRAM:Add:7C436110-AB2A-4BBB-A880-FE41995C9F82:boot-args' "$PLIST"
-```
-
-## 6. Reboot and verify
-
-Boot from this EFI (select the EFI/OpenCore entry in the boot picker), then:
+Run `ocvalidate` from the OpenCorePkg release that matches your OpenCore version
+(`nvram 4D1FDA02-38C7-4A6A-9CC6-4BCCA8B30102:opencore-version`):
 
 ```bash
-sysctl kern.hv_support                 # must print 1
-sudo build/amd-info                    # SVM must be "active on" every CPU
-sudo build/amd-info selftest           # optional: verify SVM on every CPU
-sudo build/amd-info stats              # vmCreates/vmExits grow when a client VM runs
+ocvalidate "$PLIST"
 ```
 
-If `kern.hv_support` is still 0, the kext did not load: re-check the Kernel → Add entry, the
-boot-args, and `sudo build/amd-info log`.
+## 5. Reboot and arm
+
+```bash
+kextstat | grep -i amdhv              # loaded
+sysctl kern.hv_support                # 0: inert
+sudo ./scripts/autoarm/install.sh     # arms now and at every boot
+sudo build/amd-info selftest          # SVM active on every CPU
+```
 
 ## Rollback
 
 ```bash
-cp -p "$PLIST.manual-backup" "$PLIST"
+sudo ./scripts/autoarm/install.sh --uninstall
+cp -p "$PLIST.pre-amdhv" "$PLIST"
 rm -rf /Volumes/EFI/EFI/OC/Kexts/AMDHV.kext
 ```
 
-Then reboot. Also remove a RyzenHV entry from `EFI/OC/Kexts` and Kernel → Add if one is present —
-two hypervisor providers cannot coexist.
-
-## GUI alternative
-
-In OpenCore Configurator or ProperTree: open `EFI/OC/config.plist`, go to **Kernel → Add**, add a
-dict with the six fields from step 3, then go to **NVRAM → Add → 7C436110-... → boot-args** and
-append the two AMDHV arguments. Save, then run the `plutil -lint` check above.
-
-## Checking for updates with OCAT
-
-OpenCore Auxiliary Tools does not know AMDHV by default. Add this line to
-`~/.config/OCAuxiliaryTools/KextUrl.txt` (create the file if it does not exist):
-
-```text
-AMDHV.kext | https://github.com/nofendian17/amdhv
-```
-
-Then open your `config.plist` in OCAT, go to **Sync OC**, tick `AMDHV.kext` and click
-**Check Kexts updates**. The marker is green when the installed `CFBundleVersion` matches the
-release, red when a newer one exists.
-
-Every release ships `AMDHV-<version>-macos-x86_64.zip` with `AMDHV.kext` at the archive root:
-OCAT picks assets whose name contains `AMDHV` and unzips them. OCAT actually decides an
-update is available by comparing the binary's MD5, so a rebuilt kext is flagged even when the
-version string is unchanged — bump the version for a real release.
+Then reboot. Remove any RyzenHV or AMDHV entry as well: only one hypervisor kext can register.

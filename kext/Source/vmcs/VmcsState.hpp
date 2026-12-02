@@ -8,7 +8,7 @@
  *
  * Pure C++ over a caller-owned Vmcb buffer, tested on the host (tests/vmcs_state_test.cpp).
  *
- * Known gaps (documented in docs/CAPABILITIES.md): CR0/CR4 read shadows, MSR/IO bitmaps given by the
+ * Known gaps: CR0/CR4 read shadows, MSR/IO bitmaps given by the
  * guest (we intercept all MSRs and, when I/O exiting is on, all ports), VPID, posted interrupts.
  * NMI-window exiting is answered by the front end, which reports the window as open at once.
  */
