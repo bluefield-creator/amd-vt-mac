@@ -72,21 +72,14 @@ after boot.
 
 ## Compatibility
 
-### Works
-
-| Client | Notes |
-| --- | --- |
-| QEMU `-accel hvf` | Linux guests boot and run hardware-accelerated, with a stable TSC clocksource. See [docs/QEMU.md](docs/QEMU.md). |
-| Podman 5 (`applehv`) | `podman machine` runs on Virtualization.framework through vfkit; containers run. Use the official 5.x `podman-installer-macos-amd64.pkg`. |
-| Hypervisor.framework API | All 79 public x86 functions answer (`hvf-probe --matrix`). |
-
-### Doesn't work
-
-| Client | Reason |
-| --- | --- |
-| Parallels Desktop | Refuses `AuthenticAMD` in its own CPU check before it reaches the hypervisor. |
-| VMware Fusion | Not supported. |
-| Podman 6 | Dropped Intel Macs. The MacPorts port is 6.x. |
+| Client | | Notes |
+| --- | :---: | --- |
+| QEMU `-accel hvf` | ✅ | Linux guests run hardware-accelerated with a stable TSC clocksource. See [docs/QEMU.md](docs/QEMU.md). |
+| Podman 5 (`applehv`) | ✅ | `podman machine` on Virtualization.framework through vfkit. Use the official 5.x `podman-installer-macos-amd64.pkg`. |
+| Hypervisor.framework API | ✅ | All 79 public x86 functions answer (`hvf-probe --matrix`). |
+| Parallels Desktop | ❌ | Refuses `AuthenticAMD` in its own CPU check before it reaches the hypervisor. |
+| VMware Fusion | ❌ | Not supported. |
+| Podman 6 | ❌ | Dropped Intel Macs. The MacPorts port is 6.x. |
 
 ### Known issue
 
